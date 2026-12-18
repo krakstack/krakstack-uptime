@@ -1,13 +1,16 @@
-import { ServerSentEventGenerator } from "@starfederation/datastar-sdk/web";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as SQL from "@alchemy.run/cloudflare/D1/SQL";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import { Layer } from "effect";
 import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { makeAlertEmail, statusPageUrl } from "./alerts.ts";
+import { uptimeApiLayer } from "./api-handler.ts";
 import {
   ConfigPath,
   DEFAULT_CONFIG_PATH,
@@ -16,8 +19,12 @@ import {
   configs,
 } from "./config.ts";
 import { Database } from "./database.ts";
-import { renderPage, renderStatus } from "./html.ts";
-import { HttpClientLive, makeStatus } from "./status.ts";
+import { registryAliases } from "./lib/registry-aliases.ts";
+import { baseLocale, extractLocaleFromHeader } from "./paraglide/runtime.js";
+import { renderStatus } from "./render.ts";
+import { statusPath } from "./router.ts";
+import { GetStatusReport } from "./services/status/client/index.ts";
+import { HttpClientLive, makeStatus } from "./services/status/index.ts";
 
 const selectedConfigPath = globalThis.__ALCHEMY_RUNTIME__
   ? DEFAULT_CONFIG_PATH
@@ -63,6 +70,12 @@ const Email = Cloudflare.Email.SendEmail("StatusAlertEmail", emailProps);
 const baseWorkerProps = {
   main: import.meta.url,
   env: { STATUS_CONFIG_PATH: selectedConfigPath },
+  assets: { directory: "./dist" },
+  build: globalThis.__ALCHEMY_RUNTIME__
+    ? undefined
+    : {
+        input: { resolve: { alias: registryAliases() } },
+      },
 };
 const workerProps = planConfig.domain
   ? { ...baseWorkerProps, domain: planConfig.domain }
@@ -134,40 +147,41 @@ export default class StatusWorker extends Cloudflare.Worker<StatusWorker>()(
         ),
       );
 
-    yield* router.add(
-      "GET",
-      "/",
-      loadFreshSnapshot.pipe(
-        Effect.map((snapshot) =>
-          html(
-            renderPage(
-              config.siteName,
-              renderStatus(snapshot, undefined, config.timeZone),
-            ),
-          ),
+    const loadReport = loadFreshSnapshot.pipe(
+      Effect.flatMap((snapshot) =>
+        Clock.currentTimeMillis.pipe(
+          Effect.map((generatedAt) => ({ snapshot, generatedAt })),
         ),
-        Effect.catchCause(internalServerError),
       ),
     );
 
+    yield* Layer.build(
+      uptimeApiLayer(loadReport).pipe(
+        Layer.provide(HttpServer.layerServices),
+        Layer.provide(Layer.succeed(HttpRouter.HttpRouter, router)),
+      ),
+    ).pipe(Effect.scoped);
+
     yield* router.add(
       "GET",
-      "/stream",
-      loadFreshSnapshot.pipe(
-        Effect.map((snapshot) =>
-          HttpServerResponse.fromWeb(
-            ServerSentEventGenerator.stream((stream) => {
-              stream.patchElements(
-                renderStatus(snapshot, undefined, config.timeZone),
-                {
-                  retryDuration: 15_000,
-                },
-              );
-            }),
+      statusPath,
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const webRequest = yield* HttpServerRequest.toWeb(request);
+        const report = yield* loadReport;
+        const page = yield* renderStatus({
+          siteName: config.siteName,
+          timeZone: config.timeZone ?? "UTC",
+          locale: extractLocaleFromHeader(webRequest) ?? baseLocale,
+        }).pipe(
+          Effect.provide(
+            GetStatusReport.toLayer(
+              Effect.succeed(() => Effect.succeed(report)),
+            ),
           ),
-        ),
-        Effect.catchCause(internalServerError),
-      ),
+        );
+        return html(page);
+      }).pipe(Effect.catchCause(internalServerError)),
     );
 
     yield* router.add(

@@ -5,33 +5,36 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "alchemy dev",
-    "dev:internal": "STATUS_CONFIG_PATH=status.internal.json alchemy dev",
-    "deploy": "alchemy deploy --stage prod",
-    "deploy:internal": "STATUS_CONFIG_PATH=status.internal.json alchemy deploy --stage prod",
+    "build": "vite build",
+    "dev": "bun run build --mode development && alchemy dev",
+    "dev:internal": "STATUS_CONFIG_PATH=status.internal.json bun run dev",
+    "deploy": "bun run build && alchemy deploy --stage prod",
+    "deploy:internal": "STATUS_CONFIG_PATH=status.internal.json bun run deploy",
     "destroy": "alchemy destroy --stage prod",
     "lint": "oxlint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun run build && tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
-    "@alchemy.run/cloudflare": "2.0.0-beta.84",
-    "@effect/platform-bun": "4.1.0",
-    "@effect/platform-node": "4.1.0",
-    "@starfederation/datastar-sdk": "1.0.0",
-    "alchemy": "2.0.0-beta.84",
-    "effect": "4.1.0"
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-node": "4.2.1",
+    "@krak-stack/registry": "0.11.34",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.1",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20260821.1",
-    "@effect/vitest": "4.1.0",
-    "@krak-stack/registry": "0.10.18",
+    "@cloudflare/workers-types": "5.20261211.1",
+    "@effect/ui-devtools": "4.2.1",
+    "@effect/vitest": "4.2.1",
+    "@inlang/paraglide-js": "^3.5.1",
+    "@tailwindcss/vite": "^4.0.0",
     "@types/node": "^24",
-    "oxlint": "^1.79.0",
+    "oxlint": "^1.98.0",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.9.2",
-    "vitest": "^5.0.3"
-  },
-  "patchedDependencies": {
-    "alchemy@2.0.0-beta.84": "patches/alchemy@2.0.0-beta.84.patch"
+    "vite": "^8.0.0",
+    "vitest": "^5.1.2"
   }
 }

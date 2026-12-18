@@ -10,12 +10,12 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
-import { StatusConfigSchema } from "../src/schema.ts";
+import { StatusConfigSchema } from "../src/services/status/schema.ts";
 import {
   makeStatus,
   nextConfirmedStatus,
   retryMonitorCheck,
-} from "../src/status.ts";
+} from "../src/services/status/index.ts";
 
 describe("nextConfirmedStatus", () => {
   it("keeps a service operational after one failed minute", () => {
@@ -101,10 +101,19 @@ for (const scheduledTime of [undefined, 60_000]) {
         yield* TestClock.setTime(120_000);
         const queries: Array<{ sql: string; params: ReadonlyArray<unknown> }> =
           [];
+        const currentBucket = {
+          monitor_id: "monitor-0",
+          bucket: 1,
+          successful: 1,
+          total: 1,
+        };
+        const retiredBucket = { ...currentBucket, monitor_id: "retired" };
         const execute = (sql: string, params: ReadonlyArray<unknown>) =>
           Effect.sync(() => {
             queries.push({ sql, params });
-            return [];
+            return sql.includes("FROM check_buckets")
+              ? [currentBucket, retiredBucket]
+              : [];
           });
         const sql = yield* SqlClient.make({
           driver: "sqlite",
@@ -112,8 +121,8 @@ for (const scheduledTime of [undefined, 60_000]) {
             execute,
             executeRaw: execute,
             executeUnprepared: execute,
-            executeValues: execute,
-            executeValuesUnprepared: execute,
+            executeValues: () => Effect.succeed([]),
+            executeValuesUnprepared: () => Effect.succeed([]),
             executeStream: () => Stream.empty,
           }),
           compiler: Statement.makeCompilerSqlite(),
@@ -148,7 +157,10 @@ for (const scheduledTime of [undefined, 60_000]) {
           expect(insert.params[2]).toBe(scheduledTime ?? 120_000);
         }
 
-        yield* status.loadSnapshot();
+        const snapshot = yield* status.loadSnapshot();
+        expect(snapshot.minutes).toEqual([currentBucket]);
+        expect(snapshot.hours).toEqual([currentBucket]);
+        expect(snapshot.days).toEqual([currentBucket]);
         const minuteQuery = queries.find(
           (query) =>
             query.sql.includes("SELECT monitor_id, bucket") &&

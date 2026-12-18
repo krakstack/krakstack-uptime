@@ -1,12 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
-import { overallState, renderPage, renderStatus } from "../src/html.ts";
-import type { MonitorRow, Snapshot } from "../src/schema.ts";
+import { Effect } from "effect";
+import { overallTone } from "../src/components/status-content.ts";
+import { renderStatus } from "../src/render.ts";
+import type { StatusPageProps } from "../src/routes/status-page.ts";
+import type { MonitorRow, Snapshot } from "../src/services/status/schema.ts";
+import { GetStatusReport } from "../src/services/status/client/index.ts";
 
-const siteName = {
-  label: "Krak",
-  en: "Status",
-  fr: "Statut",
-};
+const siteName = { label: "Krak", en: "Status", fr: "Statut" };
+const checkedAt = Date.UTC(2026, 7, 25, 20, 0, 30);
 
 const snapshot = (overrides: Partial<Snapshot> = {}): Snapshot => ({
   monitors: [],
@@ -26,87 +27,109 @@ const monitor = (overrides: Partial<MonitorRow> = {}): MonitorRow => ({
   timeout_ms: 10_000,
   active: 1,
   last_ok: 1,
-  last_checked_at: Date.now(),
+  last_checked_at: checkedAt,
   last_latency_ms: 120,
   ...overrides,
 });
 
-describe("overallState", () => {
-  it("reports operational when there are no failures", () => {
-    expect(overallState(snapshot())).toEqual({
-      label: "All Systems Operational",
-      tone: "operational",
-    });
-  });
+const render = (
+  data: Snapshot,
+  props: Partial<typeof StatusPageProps.Type> = {},
+) =>
+  renderStatus({ siteName, timeZone: "UTC", locale: "en", ...props }).pipe(
+    Effect.provide(
+      GetStatusReport.toLayer(
+        Effect.succeed(() =>
+          Effect.succeed({ snapshot: data, generatedAt: checkedAt }),
+        ),
+      ),
+    ),
+    Effect.runPromise,
+  );
 
-  it("reports a major issue when every active check fails", () => {
+describe("overallTone", () => {
+  it("distinguishes operational, major, partial and unknown", () => {
+    expect(overallTone(snapshot())).toBe("operational");
+    expect(overallTone(snapshot({ monitors: [monitor({ last_ok: 0 })] }))).toBe(
+      "major",
+    );
     expect(
-      overallState(snapshot({ monitors: [monitor({ last_ok: 0 })] })).tone,
-    ).toBe("major");
-  });
-
-  it("reports a partial issue when only some active checks fail", () => {
-    expect(
-      overallState(
+      overallTone(
         snapshot({
-          monitors: [
-            monitor({ id: "api", last_ok: 0 }),
-            monitor({ id: "site", last_ok: 1 }),
-          ],
+          monitors: [monitor({ last_ok: 0 }), monitor({ id: "site" })],
         }),
-      ).tone,
+      ),
     ).toBe("partial");
-  });
-
-  it("reports an unknown state while an active check is pending", () => {
     expect(
-      overallState(snapshot({ monitors: [monitor({ last_ok: null })] })).tone,
+      overallTone(snapshot({ monitors: [monitor({ last_ok: null })] })),
     ).toBe("unknown");
   });
 });
 
-it("escapes configured monitor content in status markup", () => {
-  const markup = renderStatus(
-    snapshot({
-      monitors: [monitor({ name: "<script>alert(1)</script>" })],
-    }),
+it("escapes monitor content in HTML and hydration state", async () => {
+  const payload = "</script><script>alert(1)</script>";
+  const markup = await render(
+    snapshot({ monitors: [monitor({ name: payload })] }),
   );
-
-  expect(markup).not.toContain("<script>alert(1)</script>");
-  expect(markup).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
-});
-
-it("renders monitor domains as safe external links", () => {
-  const markup = renderStatus(
-    snapshot({
-      monitors: [monitor({ url: "https://example.com/path?a=1&b=2" })],
-    }),
-  );
-
+  expect(markup).not.toContain(payload);
   expect(markup).toContain(
-    'href="https://example.com/path?a=1&amp;b=2" target="_blank" rel="noopener noreferrer"',
+    "&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;",
   );
+  expect(markup).toContain("\\u003c/script>");
+  expect(markup).not.toContain('"timeout_ms"');
 });
 
-it("renders uptime totals independently for each time range", () => {
-  const now = Date.UTC(2026, 7, 25);
-  const minute = Math.floor(now / 60_000) - 1;
-  const hour = Math.floor(now / 3_600_000);
-  const day = Math.floor(now / 86_400_000);
-  const markup = renderStatus(
+it("renders HTTP monitor URLs as escaped external links", async () => {
+  const markup = await render(
     snapshot({
-      monitors: [monitor()],
-      minutes: [{ monitor_id: "api", bucket: minute, successful: 1, total: 2 }],
-      hours: [{ monitor_id: "api", bucket: hour, successful: 3, total: 4 }],
-      days: [{ monitor_id: "api", bucket: day, successful: 9, total: 10 }],
+      monitors: [
+        monitor({ url: "https://example.com/path?a=1&b=2" }),
+        monitor({ id: "unsafe", url: "javascript:alert(1)" }),
+      ],
     }),
-    now,
   );
+  expect(markup).toContain('href="https://example.com/path?a=1&amp;b=2"');
+  expect(markup).toContain('rel="noopener noreferrer"');
+  expect(markup).not.toContain('href="javascript:');
+});
 
-  expect(markup).toContain("50.00% uptime");
-  expect(markup).toContain("75.00% uptime");
-  expect(markup).toContain("90.00% uptime");
-  expect(markup).toContain('class="uptime-bar bad"');
+it("renders uptime totals independently for each time range", async () => {
+  const data = snapshot({
+    monitors: [monitor()],
+    minutes: [
+      {
+        monitor_id: "api",
+        bucket: Math.floor(checkedAt / 60_000) - 1,
+        successful: 1,
+        total: 2,
+      },
+    ],
+    hours: [
+      {
+        monitor_id: "api",
+        bucket: Math.floor(checkedAt / 3_600_000),
+        successful: 3,
+        total: 4,
+      },
+    ],
+    days: [
+      {
+        monitor_id: "api",
+        bucket: Math.floor(checkedAt / 86_400_000),
+        successful: 9,
+        total: 10,
+      },
+    ],
+  });
+  for (const [range, percent] of [
+    ["minutes", "50.00"],
+    ["hours", "75.00"],
+    ["days", "90.00"],
+  ] as const) {
+    const markup = await render(data, { range });
+    expect(markup).toContain(`<strong>${percent}% uptime</strong>`);
+    expect(markup).toContain('class="uptime-bar bad"');
+  }
 });
 
 it.each([
@@ -114,40 +137,37 @@ it.each([
   [1_000_000, "99.9999%"],
   [10_000_000, "99.99999%"],
   [250_000, "99.9996%"],
-])("preserves near-perfect uptime for %i checks", (total, expected) => {
-  const now = Date.UTC(2026, 7, 25);
-  const markup = renderStatus(
-    snapshot({
-      monitors: [monitor()],
-      days: [
-        {
-          monitor_id: "api",
-          bucket: Math.floor(now / 86_400_000),
-          successful: total - 1,
-          total,
-        },
-      ],
-    }),
-    now,
-  );
-
+])("preserves near-perfect uptime for %i checks", async (total, expected) => {
+  const data = snapshot({
+    monitors: [monitor()],
+    days: [
+      {
+        monitor_id: "api",
+        bucket: Math.floor(checkedAt / 86_400_000),
+        successful: total - 1,
+        total,
+      },
+    ],
+  });
+  const markup = await render(data);
   expect(markup).not.toContain("100.00%");
   expect(markup).toContain(`<strong>${expected} uptime</strong>`);
   expect(markup).toContain(`<span>${expected} uptime</span>`);
   expect(markup).toContain(`UTC: ${expected} uptime · Failed check:`);
-  expect(markup).toContain(`${expected} de disponibilité`);
+  expect(await render(data, { locale: "fr" })).toContain(
+    `${expected} de disponibilité`,
+  );
 });
 
-it("shows 90 completed minutes without including the pending current minute", () => {
-  const now = Date.UTC(2026, 7, 25, 20, 0, 30);
-  const current = Math.floor(now / 60_000);
+it("shows only the last 90 completed minutes in both bars and totals", async () => {
+  const current = Math.floor(checkedAt / 60_000);
   const minutes = Array.from({ length: 90 }, (_, index) => ({
     monitor_id: "api",
     bucket: current - 90 + index,
     successful: 1,
     total: 1,
   }));
-  const markup = renderStatus(
+  const markup = await render(
     snapshot({
       monitors: [monitor()],
       minutes: [
@@ -156,143 +176,87 @@ it("shows 90 completed minutes without including the pending current minute", ()
         { monitor_id: "api", bucket: current, successful: 0, total: 100 },
       ],
     }),
-    now,
+    { range: "minutes" },
   );
-  const minuteViews = [
-    ...markup.matchAll(/data-range-view="minutes">([\s\S]*?)<\/div>/g),
-  ].map((match) => match[1]);
-
-  expect(minuteViews).toHaveLength(4);
-  for (const view of minuteViews) {
-    expect(view).not.toContain("No data");
-    expect(view).not.toContain("Aucune donnée");
-    expect(view).not.toContain("uptime-bar empty");
-    expect(view).not.toContain("uptime-bar bad");
-    expect(view).not.toContain("Aug 25, 2026, 08:00 PM UTC:");
-  }
-  expect(markup.match(/class="uptime-bar good"/g)).toHaveLength(180);
-  expect(markup).toContain("100.00% uptime");
+  expect(markup.match(/class="uptime-bar good"/g)).toHaveLength(90);
+  expect(markup).toContain("<strong>100.00% uptime</strong>");
+  expect(markup).not.toContain("uptime-bar bad");
+  expect(markup).not.toContain("08:00 PM UTC:");
 });
 
-it("preserves genuine missing minute buckets", () => {
-  const now = Date.UTC(2026, 7, 25, 20, 0);
-  const markup = renderStatus(
+it("preserves missing minute buckets and uses the configured tooltip time zone", async () => {
+  const markup = await render(
     snapshot({
       monitors: [monitor()],
       minutes: [
         {
           monitor_id: "api",
-          bucket: Math.floor(now / 60_000) - 2,
+          bucket: Math.floor(checkedAt / 60_000) - 2,
           successful: 1,
           total: 1,
         },
       ],
     }),
-    now,
+    { range: "minutes", timeZone: "America/Toronto" },
   );
-
+  expect(markup).toContain('aria-label="Aug 25, 2026, 03:59 PM EDT: No data"');
   expect(markup).toContain(
-    'data-tooltip="Aug 25, 2026, 07:59 PM UTC: No data"',
+    'aria-label="Aug 25, 2026, 03:58 PM EDT: 100.00% uptime"',
   );
-  expect(markup).toContain(
-    'data-tooltip="Aug 25, 2026, 07:58 PM UTC: 100.00% uptime"',
-  );
+  expect(markup).toContain('role="tooltip"');
 });
 
-it("renders immediate custom uptime tooltips", () => {
-  const now = Date.UTC(2026, 7, 25, 20, 0);
-  const minute = Math.floor(now / 60_000) - 1;
-  const statusMarkup = renderStatus(
+it("includes failed check duration in uptime tooltips", async () => {
+  const markup = await render(
     snapshot({
       monitors: [monitor()],
-      minutes: [{ monitor_id: "api", bucket: minute, successful: 1, total: 1 }],
+      hours: [
+        {
+          monitor_id: "api",
+          bucket: Math.floor(checkedAt / 3_600_000),
+          successful: 0,
+          total: 65,
+        },
+      ],
     }),
-    now,
-    "America/Toronto",
+    { range: "hours" },
   );
-  const page = renderPage(siteName, statusMarkup);
-
-  expect(statusMarkup).toContain(
-    'data-tooltip="Aug 25, 2026, 03:59 PM EDT: 100.00% uptime"',
-  );
-  expect(statusMarkup).not.toContain(" title=");
-  expect(page).toContain("data-uptime-tooltip hidden");
-  expect(page).toContain('document.addEventListener("pointermove"');
-  expect(page).toContain('closest(".uptime-bars")');
-  expect(page).toContain("offset / bounds.width * targets.length");
-  expect(page).toContain('window.addEventListener("scroll", hideUptimeTooltip');
-});
-
-it("includes failed check duration in uptime tooltips", () => {
-  const now = Date.UTC(2026, 7, 25, 20, 0);
-  const hour = Math.floor(now / 3_600_000);
-  const markup = renderStatus(
-    snapshot({
-      monitors: [monitor()],
-      hours: [{ monitor_id: "api", bucket: hour, successful: 0, total: 65 }],
-    }),
-    now,
-  );
-
   expect(markup).toContain("0.00% uptime · Failed checks: 1 hour 5 minutes");
 });
 
-it("renders accessible controls for all uptime ranges", () => {
-  const markup = renderPage(siteName, renderStatus(snapshot()));
-
-  expect(markup).toContain('data-range-button="minutes"');
-  expect(markup).toContain('data-range-button="hours"');
-  expect(markup).toContain('data-range-button="days"');
-  expect(markup).toContain('aria-label="Uptime range"');
-  expect(markup).toContain('localStorage.getItem("uptime-range")');
-  expect(markup).not.toContain("Next check");
-  expect(markup).not.toContain("data-next-check");
-  expect(markup).toContain("new MutationObserver(applyUptimeRange)");
-  expect(markup).not.toContain("new MutationObserver(refreshControls)");
-});
-
-it("renders a persistent English and French language toggle", () => {
-  const markup = renderPage(siteName, renderStatus(snapshot()));
-
-  expect(markup).toContain('data-language-button="en"');
-  expect(markup).toContain('data-language-button="fr"');
-  expect(markup).toContain('class="brand" href="/"');
-  expect(markup).not.toContain("<strong>KrakStack</strong>");
-  expect(markup).toContain("<strong>Krak</strong>");
-  expect(markup).toContain('<small data-copy="en">Status</small>');
-  expect(markup).toContain("Krak Status");
-  expect(markup).toContain("Krak Statut");
-  expect(markup).toContain("<title>Krak | Status</title>");
-  expect(markup).toContain('data-site-name-fr="Krak | Statut"');
-  expect(markup).toContain("document.body.dataset.siteNameFr");
-  expect(markup).toContain('data-copy="en"');
-  expect(markup).toContain('data-copy="fr" lang="fr"');
+it("server-renders localized branding, controls and hydration state", async () => {
+  const markup = await render(snapshot(), { locale: "fr" });
+  expect(markup).toContain('lang="fr"');
+  expect(markup).toMatch(/<title[^>]*>Krak \| Statut<\/title>/);
+  expect(markup).toMatch(/<a[^>]*class="brand-link"[^>]*href="\/"[^>]*>/);
+  expect(markup).toMatch(/data-slot="app-brand-label"[^>]*>Krak<\/span>/);
+  expect(markup).toMatch(/data-slot="app-brand-subtitle"[^>]*>Statut<\/span>/);
+  expect(markup).toContain("Dernière mise à jour :");
   expect(markup).toContain("Tous les systèmes sont opérationnels");
   expect(markup).toContain("Disponibilité des systèmes");
-  expect(markup).toContain('localStorage.getItem("status-language")');
-  expect(markup).toContain('localStorage.setItem("status-language", language)');
+  expect(markup).toContain('aria-label="Période de disponibilité"');
+  expect(markup).toContain('aria-pressed="true"');
+  expect(markup).toContain(">Minutes</button>");
+  expect(markup).toContain(">Heures</button>");
+  expect(markup).toContain(">Jours</button>");
+  expect(markup).toContain('type="application/json" id="state"');
+  expect(markup).toContain('src="/status.js"');
 });
 
-it("groups monitors and calculates a weighted group aggregate", () => {
-  const now = Date.UTC(2026, 7, 25);
-  const day = Math.floor(now / 86_400_000);
-  const markup = renderStatus(
+it("groups monitors and calculates a weighted group aggregate", async () => {
+  const day = Math.floor(checkedAt / 86_400_000);
+  const markup = await render(
     snapshot({
-      monitors: [
-        monitor({ id: "api", name: "API" }),
-        monitor({ id: "site", name: "Site", last_ok: 0 }),
-      ],
+      monitors: [monitor(), monitor({ id: "site", name: "Site", last_ok: 0 })],
       days: [
         { monitor_id: "api", bucket: day, successful: 3, total: 3 },
         { monitor_id: "site", bucket: day, successful: 0, total: 1 },
       ],
     }),
-    now,
   );
-
   expect(markup).toContain(">Apps</h3>");
   expect(markup).toContain("1/2 operational");
   expect(markup).toContain("75.00% uptime");
   expect(markup).toContain("90-day aggregate");
-  expect(markup.match(/<section class="service-group"/g)).toHaveLength(2);
+  expect(markup.match(/class="service-group"/g)).toHaveLength(1);
 });

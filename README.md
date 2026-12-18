@@ -4,8 +4,8 @@ A small, configuration-driven uptime page for Cloudflare. It uses:
 
 - [Alchemy](https://alchemy.run/cloudflare/) for the Worker, D1 database, migrations, bindings, and cron trigger.
 - [Effect](https://effect.website/) for configuration validation, D1 queries, concurrent checks, and failure handling.
-- [Datastar](https://data-star.dev/) for live status updates over SSE.
-- Cloudflare Workers and D1 only. No admin application, separate frontend build, server, or external database is required.
+- [Effect UI](https://effect.website/) for server-rendered HTML, browser hydration, and live status queries.
+- Cloudflare Workers and D1 only. The Worker serves the HTML, JSON API, and Vite-built browser assets.
 
 ## Features
 
@@ -13,7 +13,9 @@ A small, configuration-driven uptime page for Cloudflare. It uses:
 - HTTP `GET` and `HEAD` monitors checked every minute.
 - Configurable expected status and timeout per monitor.
 - Schema-validated, version-controlled JSON configuration.
-- Live public updates every 15 seconds through Datastar SSE reconnection.
+- Live public updates every 15 seconds from `/api/status`.
+- Interactive API reference at `/api/docs` and OpenAPI JSON at `/api/openapi.json`.
+- Persistent English/French, light/dark/system, and uptime range preferences.
 - Automatic D1 migrations and check-history retention.
 - Responsive desktop and mobile layout.
 
@@ -23,7 +25,11 @@ Edit `status.config.json`:
 
 ```json
 {
-  "siteName": "Krakstack Uptime",
+  "siteName": {
+    "label": "KrakStack",
+    "en": "Uptime",
+    "fr": "Disponibilité"
+  },
   "timeZone": "America/Toronto",
   "monitors": [
     {
@@ -39,6 +45,8 @@ Edit `status.config.json`:
 }
 ```
 
+`siteName` requires a shared `label` and English (`en`) and French (`fr`) subtitles.
+
 Each monitor requires:
 
 | Field            | Description                                                                             |
@@ -46,12 +54,12 @@ Each monitor requires:
 | `id`             | Stable unique identifier used for D1 history. Keep it unchanged when editing a monitor. |
 | `group`          | Section used to group monitors and calculate aggregate uptime.                          |
 | `name`           | Public display name.                                                                    |
-| `url`            | HTTP or HTTPS endpoint to check.                                                        |
+| `url`            | HTTP or HTTPS endpoint to check. This URL is included in the status report.             |
 | `method`         | `GET` or `HEAD`.                                                                        |
 | `expectedStatus` | Exact HTTP response status considered operational, from 100 to 599.                     |
 | `timeoutMs`      | Request timeout from 1,000 to 30,000 milliseconds.                                      |
 
-`src/schema.ts` contains the Effect schemas. Invalid configuration prevents the Worker from starting instead of silently deploying incorrect checks.
+`src/services/status/schema.ts` contains the Effect schemas. Invalid configuration prevents the Worker from starting instead of silently deploying incorrect checks.
 
 `timeZone` is optional and accepts an IANA time zone supported by `Intl`, such as `America/Toronto` or `Europe/Paris`. It controls timestamps in chart tooltips and alert emails; UTC is used by default.
 
@@ -108,7 +116,7 @@ Choose Cloudflare OAuth when prompted, then start the local Worker and D1 databa
 bun run dev
 ```
 
-Alchemy prints the local URL, normally `http://localhost:1337`. It runs the Worker in local `workerd`, creates local D1 storage, and applies migrations automatically.
+The command builds the browser assets, then starts the Worker and D1 in local `workerd`. Alchemy applies migrations and prints the local URL, normally `http://localhost:1337`. Restart `bun run dev` after changing browser code or translations to rebuild the assets.
 
 Trigger the scheduled checks immediately:
 
@@ -149,7 +157,11 @@ The default deployment uses a `workers.dev` URL. To use a domain already managed
 
 ```json
 {
-  "siteName": "Krakstack Uptime",
+  "siteName": {
+    "label": "KrakStack",
+    "en": "Uptime",
+    "fr": "Disponibilité"
+  },
   "domain": "status.example.com",
   "monitors": []
 }

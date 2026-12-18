@@ -4,12 +4,19 @@
     "module": "Preserve",
     "moduleResolution": "Bundler",
     "resolveJsonModule": true,
-    "lib": ["ES2022", "WebWorker"],
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "paths": { "@/*": ["./src/*"], "cn": ["./src/lib/cn.ts"] },
     "strict": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    "types": ["@cloudflare/workers-types"]
+    "types": ["@cloudflare/workers-types", "vite/client"]
   },
-  "include": ["alchemy.run.ts", "src/**/*.ts", "test/**/*.ts"]
+  "include": [
+    "alchemy.run.ts",
+    "vite.config.ts",
+    "src/**/*.ts",
+    "test/**/*.ts"
+  ],
+  "exclude": ["src/paraglide"]
 }

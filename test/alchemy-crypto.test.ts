@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import { SecureRandom } from "effect/crypto";
 import { makeOAuthClient as makeCompiledOAuthClient } from "../node_modules/alchemy/lib/Auth/OAuthFlow.js";
 
-describe("Alchemy Effect crypto compatibility patch", () => {
+describe("Alchemy Effect crypto compatibility", () => {
   for (const { name, make } of [
     { name: "TypeScript source", make: makeOAuthClient },
     { name: "compiled JavaScript", make: makeCompiledOAuthClient },

@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import defaultConfig from "../status.config.json" with { type: "json" };
 import internalConfig from "../status.internal.json" with { type: "json" };
-import { StatusConfigSchema } from "./schema.ts";
+import { StatusConfigSchema } from "./services/status/schema.ts";
 
 export const DEFAULT_CONFIG_PATH = "status.config.json";
 export const INTERNAL_CONFIG_PATH = "status.internal.json";

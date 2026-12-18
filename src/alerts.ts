@@ -1,4 +1,4 @@
-import type { PendingAlertRow, StatusConfig } from "./schema.ts";
+import type { PendingAlertRow, StatusConfig } from "./services/status/schema.ts";
 import { formatTimestamp } from "./time.ts";
 
 export interface StatusAlert extends PendingAlertRow {

@@ -28,7 +28,7 @@ See [README.md](README.md) for configuration and deployment details.
 
 ## Making Changes
 
-- Keep changes focused and consistent with the existing Cloudflare Worker, D1, Effect, and Datastar architecture.
+- Keep changes consistent with the Cloudflare Worker, D1, and Effect UI architecture.
 - Add or update tests for behavior changes.
 - Add a new numbered migration instead of modifying a migration that may already have been applied.
 - Keep monitor IDs stable when editing configuration because they identify persisted uptime history.

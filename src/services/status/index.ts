@@ -7,7 +7,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as SqlClient from "effect/sql/SqlClient";
-import { shouldAlert, type StatusAlert } from "./alerts.ts";
+import { shouldAlert, type StatusAlert } from "../../alerts.ts";
 import {
   AlertStateRowSchema,
   BucketRowSchema,
@@ -174,7 +174,14 @@ export const makeStatus = Effect.fn("Status.make")(function* ({
       FROM check_buckets
       WHERE interval_ms = ${DAY} AND bucket >= ${Math.floor(now / DAY) - 89}
     `.pipe(Effect.flatMap(decodeBucketRows));
-    return { monitors, minutes, hours, days } satisfies Snapshot;
+    const isConfigured = ({ monitor_id }: typeof BucketRowSchema.Type) =>
+      monitorsById.has(monitor_id);
+    return {
+      monitors,
+      minutes: minutes.filter(isConfigured),
+      hours: hours.filter(isConfigured),
+      days: days.filter(isConfigured),
+    } satisfies Snapshot;
   });
 
   const runCheck = Effect.fn("Status.runCheck")(function* ({

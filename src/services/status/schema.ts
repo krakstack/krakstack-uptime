@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
-import { isTimeZone } from "./time.ts";
+import { Struct } from "effect";
+import { isTimeZone } from "../../time.ts";
 
 export const EmailAddressSchema = Schema.String.check(
   Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
@@ -107,6 +108,23 @@ export const SnapshotSchema = Schema.Struct({
   hours: Schema.Array(BucketRowSchema),
   days: Schema.Array(BucketRowSchema),
 }).annotate({ identifier: "Snapshot" });
+
+const PublicMonitor = MonitorRowSchema.mapFields(
+  Struct.pick(["id", "group", "name", "url", "active", "last_ok"]),
+).annotate({ identifier: "PublicMonitor" });
+
+const PublicSnapshot = SnapshotSchema.mapFields((fields) => ({
+  ...fields,
+  monitors: Schema.Array(PublicMonitor),
+})).annotate({ identifier: "PublicSnapshot" });
+
+export const StatusReport = Schema.Struct({
+  snapshot: PublicSnapshot,
+  generatedAt: Schema.Int,
+}).annotate({ identifier: "StatusReport" });
+
+export type PublicMonitor = typeof PublicMonitor.Type;
+export type PublicSnapshot = typeof PublicSnapshot.Type;
 
 export class MonitorCheckError extends Schema.TaggedError<MonitorCheckError>()(
   "MonitorCheckError",

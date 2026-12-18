@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
-import { StatusConfigSchema } from "../src/schema.ts";
+import { StatusConfigSchema } from "../src/services/status/schema.ts";
 
 const decodeConfig = Schema.decodeUnknownSync(StatusConfigSchema);
 
