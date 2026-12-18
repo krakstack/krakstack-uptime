@@ -25,16 +25,21 @@ export const UptimeChart = Html.component({
     label: Schema.String,
     bars: Schema.Array(UptimeBar),
   }).annotate({ identifier: "UptimeChartProps" }),
-  model: Schema.NullOr(Schema.Int),
+  model: Schema.Struct({
+    bucket: Schema.NullOr(Schema.Int),
+    open: Schema.Boolean,
+  }),
   message: Message,
 }).make({
-  init: () => null,
+  init: () => ({ bucket: null, open: false }),
   update: {
-    EnteredBar: (_, { bucket }) => bucket,
-    DismissedTooltip: () => null,
+    EnteredBar: ($, { bucket }) => $.evolve({ bucket, open: true }),
+    // Keep the last bar's content in place while the popup fades out.
+    DismissedTooltip: ($) => $.evolve({ open: false }),
   },
-  view: (h, bucket) => {
-    const active = h.props.bars.find((bar) => bar.bucket === bucket);
+  view: (h, model) => {
+    const bar = h.props.bars.find((bar) => bar.bucket === model.bucket);
+    const open = model.open && bar !== undefined;
     return h.div(
       h.div
         .class("uptime-bars")
@@ -56,8 +61,8 @@ export const UptimeChart = Html.component({
         ),
       Tooltip(h, {
         props: {
-          open: active !== undefined,
-          anchor: active ? h.id("bar", active.bucket) : undefined,
+          open,
+          anchor: bar ? h.id("bar", bar.bucket) : undefined,
           sideOffset: 8,
           disableHoverablePopup: true,
         },
@@ -71,7 +76,8 @@ export const UptimeChart = Html.component({
               class: "max-w-[min(22rem,calc(100vw-1rem))] whitespace-normal",
             })
               .attr("role", "tooltip")
-              .children(TooltipArrow(h, tooltip), active?.label),
+              .attr("aria-hidden", open ? undefined : "true")
+              .children(TooltipArrow(h, tooltip), bar?.label),
           ),
       }),
     );
