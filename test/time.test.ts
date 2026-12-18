@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { formatTimestamp, isTimeZone } from "../src/time.ts";
 
 describe("time zones", () => {
-  it("validates IANA time zones with Intl", () => {
+  it("validates IANA time zones", () => {
     expect(isTimeZone("America/Toronto")).toBe(true);
     expect(isTimeZone("Mars/Olympus")).toBe(false);
   });

@@ -61,7 +61,7 @@ Each monitor requires:
 
 `src/services/status/schema.ts` contains the Effect schemas. Invalid configuration prevents the Worker from starting instead of silently deploying incorrect checks.
 
-`timeZone` is optional and accepts an IANA time zone supported by `Intl`, such as `America/Toronto` or `Europe/Paris`. It controls timestamps in chart tooltips and alert emails; UTC is used by default.
+`timeZone` is optional and accepts an IANA time zone such as `America/Toronto` or `Europe/Paris`. It controls alert emails and the timestamps in the initial page render. The default is UTC. After the page loads, minute and hour tooltips and the last-updated time use the browser’s time zone. Daily tooltips show the date of the UTC aggregate.
 
 ### Alternate Configurations
 

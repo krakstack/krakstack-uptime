@@ -14,6 +14,13 @@ export const UptimeBar = Schema.Struct({
   label: Schema.String,
 }).annotate({ identifier: "UptimeBar" });
 
+const barBackground = {
+  empty: "bg-muted",
+  good: "bg-operational",
+  warn: "bg-warning",
+  bad: "bg-outage",
+};
+
 const Message = UiSchema.TaggedEnum({
   EnteredBar: { bucket: Schema.Int },
   DismissedTooltip: {},
@@ -42,7 +49,10 @@ export const UptimeChart = Html.component({
     const open = model.open && bar !== undefined;
     return h.div(
       h.div
-        .class("uptime-bars")
+        .class(
+          "mt-5 grid h-8 grid-cols-[repeat(90,minmax(0,1fr))]",
+          "max-[700px]:h-6 max-[700px]:grid-cols-[repeat(60,minmax(0,1fr))] max-[700px]:[&>i:nth-child(-n+30)]:hidden",
+        )
         .attrs({ role: "group", "aria-label": h.props.label })
         .on("pointerleave", Message.DismissedTooltip())
         .children(
@@ -50,7 +60,10 @@ export const UptimeChart = Html.component({
             h.i
               .key(String(bar.bucket))
               .id(h.id("bar", bar.bucket))
-              .class("uptime-bar", bar.tone)
+              .class(
+                "block rounded-xs border-e-2 border-transparent bg-clip-padding max-[700px]:border-e",
+                barBackground[bar.tone],
+              )
               .attrs({ role: "img", "aria-label": bar.label })
               .on("pointerenter", ({ pointerType }) =>
                 pointerType === "touch"
@@ -73,11 +86,22 @@ export const UptimeChart = Html.component({
         view: (tooltip) =>
           TooltipPositioner(h, tooltip).children(
             TooltipPopup(h, tooltip, {
-              class: "max-w-[min(22rem,calc(100vw-1rem))] whitespace-normal",
+              class:
+                "max-w-[min(22rem,calc(100vw-1rem))] bg-white whitespace-normal text-neutral-900",
             })
               .attr("role", "tooltip")
               .attr("aria-hidden", open ? undefined : "true")
-              .children(TooltipArrow(h, tooltip), bar?.label),
+              .children(
+                TooltipArrow(h, tooltip, { class: "bg-white" }),
+                bar &&
+                  h.span
+                    .class(
+                      "size-2 shrink-0 rounded-full",
+                      barBackground[bar.tone],
+                    )
+                    .attr("aria-hidden", "true"),
+                bar?.label,
+              ),
           ),
       }),
     );

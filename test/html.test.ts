@@ -127,8 +127,9 @@ it("renders uptime totals independently for each time range", async () => {
     ["days", "90.00"],
   ] as const) {
     const markup = await render(data, { range });
-    expect(markup).toContain(`<strong>${percent}% uptime</strong>`);
-    expect(markup).toContain('class="uptime-bar bad"');
+    expect(markup).toContain(`>${percent}% uptime</strong>`);
+    const dateLabel = range === "days" ? "Aug 25, 2026" : "UTC";
+    expect(markup).toContain(`${dateLabel}: ${percent}% uptime · Failed check`);
   }
 });
 
@@ -149,11 +150,11 @@ it.each([
       },
     ],
   });
-  const markup = await render(data);
+  const markup = await render(data, { timeZone: "America/Toronto" });
   expect(markup).not.toContain("100.00%");
-  expect(markup).toContain(`<strong>${expected} uptime</strong>`);
-  expect(markup).toContain(`<span>${expected} uptime</span>`);
-  expect(markup).toContain(`UTC: ${expected} uptime · Failed check:`);
+  expect(markup).toContain(`>${expected} uptime</strong>`);
+  expect(markup).toContain(`>${expected} uptime</span>`);
+  expect(markup).toContain(`Aug 25, 2026: ${expected} uptime · Failed check:`);
   expect(await render(data, { locale: "fr" })).toContain(
     `${expected} de disponibilité`,
   );
@@ -178,9 +179,9 @@ it("shows only the last 90 completed minutes in both bars and totals", async () 
     }),
     { range: "minutes" },
   );
-  expect(markup.match(/class="uptime-bar good"/g)).toHaveLength(90);
-  expect(markup).toContain("<strong>100.00% uptime</strong>");
-  expect(markup).not.toContain("uptime-bar bad");
+  expect(markup.match(/aria-label="[^"]+: 100\.00% uptime"/g)).toHaveLength(90);
+  expect(markup).toContain(">100.00% uptime</strong>");
+  expect(markup).not.toContain("Failed check");
   expect(markup).not.toContain("08:00 PM UTC:");
 });
 
@@ -228,7 +229,9 @@ it("server-renders localized branding, controls and hydration state", async () =
   const markup = await render(snapshot(), { locale: "fr" });
   expect(markup).toContain('lang="fr"');
   expect(markup).toMatch(/<title[^>]*>Krak \| Statut<\/title>/);
-  expect(markup).toMatch(/<a[^>]*class="brand-link"[^>]*href="\/"[^>]*>/);
+  expect(markup).toMatch(
+    /<a[^>]*href="\/"[^>]*>\s*<div[^>]*data-slot="app-brand"/,
+  );
   expect(markup).toMatch(/data-slot="app-brand-label"[^>]*>Krak<\/span>/);
   expect(markup).toMatch(/data-slot="app-brand-subtitle"[^>]*>Statut<\/span>/);
   expect(markup).toContain("Dernière mise à jour :");
@@ -258,5 +261,7 @@ it("groups monitors and calculates a weighted group aggregate", async () => {
   expect(markup).toContain("1/2 operational");
   expect(markup).toContain("75.00% uptime");
   expect(markup).toContain("90-day aggregate");
-  expect(markup.match(/class="service-group"/g)).toHaveLength(1);
+  expect(
+    markup.match(/<section[^>]*aria-labelledby="service-group-/g),
+  ).toHaveLength(1);
 });

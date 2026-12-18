@@ -33,7 +33,6 @@
   "bucket": "{timestamp}: {status}",
   "failedCheck": " · Failed check: {duration}",
   "failedChecks": " · Failed checks: {duration}",
-  "poweredBy": "Powered by krakcons/krakstack-uptime",
   "loading": "Loading status…",
   "loadFailed": "Status is temporarily unavailable.",
   "lastUpdated": "Last updated: {timestamp}",

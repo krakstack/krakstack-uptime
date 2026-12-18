@@ -3,7 +3,6 @@ import * as SQL from "@alchemy.run/cloudflare/D1/SQL";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 import { Layer } from "effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
@@ -14,7 +13,6 @@ import { uptimeApiLayer } from "./api-handler.ts";
 import {
   ConfigPath,
   DEFAULT_CONFIG_PATH,
-  StatusConfigPathSchema,
   configForPath,
   configs,
 } from "./config.ts";
@@ -28,9 +26,7 @@ import { HttpClientLive, makeStatus } from "./services/status/index.ts";
 
 const selectedConfigPath = globalThis.__ALCHEMY_RUNTIME__
   ? DEFAULT_CONFIG_PATH
-  : Schema.decodeUnknownSync(StatusConfigPathSchema)(
-      process.env.STATUS_CONFIG_PATH ?? DEFAULT_CONFIG_PATH,
-    );
+  : Effect.runSync(ConfigPath);
 const planConfig = configForPath(selectedConfigPath);
 
 const html = (body: string) =>
@@ -73,9 +69,7 @@ const baseWorkerProps = {
   assets: { directory: "./dist" },
   build: globalThis.__ALCHEMY_RUNTIME__
     ? undefined
-    : {
-        input: { resolve: { alias: registryAliases() } },
-      },
+    : { input: { resolve: { alias: registryAliases() } } },
 };
 const workerProps = planConfig.domain
   ? { ...baseWorkerProps, domain: planConfig.domain }

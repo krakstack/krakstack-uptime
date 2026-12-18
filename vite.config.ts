@@ -4,12 +4,7 @@ import { defineConfig } from "vite";
 import { registryAliases } from "./src/lib/registry-aliases.ts";
 
 export default defineConfig(({ mode }) => ({
-  resolve: {
-    alias: {
-      ...registryAliases(),
-      "@": new URL("./src", import.meta.url).pathname,
-    },
-  },
+  resolve: { alias: registryAliases() },
   test: {
     server: { deps: { inline: ["@krak-stack/registry"] } },
   },

@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
-@import "./styles/status.css";
 
 @source "../node_modules/@krak-stack/registry/dist/components/app-brand/html";
 @source "../node_modules/@krak-stack/registry/dist/components/locale-switcher/html";
@@ -33,6 +32,8 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-operational: var(--operational);
+  --color-outage: var(--outage);
   --radius-xs: var(--radius-xs);
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius);
@@ -40,6 +41,8 @@
   --shadow-sm: var(--shadow-sm);
   --shadow-float: var(--shadow-float);
   --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;
+  --animate-status-pulse: status-pulse 2.4s ease-out infinite;
+  --animate-status-beat: status-beat 2.4s ease-in-out infinite;
   @keyframes indeterminate {
     from {
       transform: translateX(-100%);
@@ -48,24 +51,88 @@
       transform: translateX(350%);
     }
   }
+  @keyframes status-pulse {
+    0% {
+      opacity: 0.65;
+      transform: scale(1);
+    }
+    65%,
+    100% {
+      opacity: 0;
+      transform: scale(1.28);
+    }
+  }
+  @keyframes status-beat {
+    0%,
+    35%,
+    100% {
+      transform: scale(1);
+    }
+    42% {
+      transform: scale(1.08);
+    }
+    50% {
+      transform: scale(0.98);
+    }
+    58% {
+      transform: scale(1.05);
+    }
+  }
+}
+
+:root {
+  color-scheme: light dark;
+  --background: light-dark(oklch(0.9821 0 0), oklch(0.1776 0 0));
+  --foreground: light-dark(oklch(0.2435 0 0), oklch(0.9491 0 0));
+  --card: light-dark(oklch(0.9911 0 0), oklch(0.2134 0 0));
+  --popover: var(--card);
+  --primary: light-dark(
+    oklch(0.4341 0.0392 41.9938),
+    oklch(0.9247 0.0524 66.1732)
+  );
+  --primary-foreground: light-dark(white, oklch(0.2029 0.024 200.1962));
+  --secondary: light-dark(
+    oklch(0.92 0.0651 74.3695),
+    oklch(0.3163 0.019 63.6992)
+  );
+  --muted: light-dark(oklch(0.9521 0 0), oklch(0.252 0 0));
+  --muted-foreground: light-dark(oklch(0.5032 0 0), oklch(0.7699 0 0));
+  --border: light-dark(oklch(0.8822 0 0), oklch(1 0 0 / 10%));
+  --input: var(--border);
+  --ring: var(--primary);
+  --brand: var(--primary);
+  --brand-foreground: var(--primary-foreground);
+  --brand-soft: var(--card);
+  --brand-soft-foreground: var(--foreground);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --shadow-color: black;
+  --operational: light-dark(oklch(0.53 0.13 154), oklch(0.72 0.14 154));
+  --warning: light-dark(oklch(0.69 0.15 62), oklch(0.79 0.14 72));
+  --outage: light-dark(oklch(0.58 0.2 27), oklch(0.7 0.18 27));
+  --font-sans: Poppins, ui-sans-serif, system-ui, sans-serif;
+}
+
+:root[data-status-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-status-theme="dark"] {
+  color-scheme: dark;
 }
 
 @layer base {
   * {
-    border-color: var(--border);
+    @apply border-border;
   }
   html {
-    font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
+    @apply min-h-full overscroll-y-none bg-background font-sans antialiased;
     scrollbar-color: color-mix(in oklab, var(--foreground) 25%, transparent)
       transparent;
     scrollbar-width: thin;
   }
   body {
-    font-size: 14px;
-    line-height: 1.5;
-    background: var(--background);
-    color: var(--foreground);
+    @apply min-h-screen text-sm leading-normal text-foreground;
   }
   :focus-visible {
     outline: 2px solid var(--ring);
@@ -76,45 +143,11 @@
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
-    cursor: pointer;
+    @apply cursor-pointer;
   }
   [popover],
   dialog {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    overflow: visible;
-    inset: auto;
-  }
-  button:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]) {
-    cursor: pointer;
-  }
-  [popover],
-  dialog {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    overflow: visible;
-    inset: auto;
-  }
-  button:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]) {
-    cursor: pointer;
-  }
-  [popover],
-  dialog {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    overflow: visible;
-    inset: auto;
+    @apply inset-auto m-0 overflow-visible border-0 bg-transparent p-0 text-inherit;
   }
 }
 

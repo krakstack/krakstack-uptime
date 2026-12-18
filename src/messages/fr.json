@@ -33,7 +33,6 @@
   "bucket": "{timestamp} : {status}",
   "failedCheck": " · Contrôle échoué : {duration}",
   "failedChecks": " · Contrôles échoués : {duration}",
-  "poweredBy": "Propulsé par krakcons/krakstack-uptime",
   "loading": "Chargement de l’état…",
   "loadFailed": "L’état est temporairement indisponible.",
   "lastUpdated": "Dernière mise à jour : {timestamp}",

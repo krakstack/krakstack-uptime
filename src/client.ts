@@ -1,11 +1,20 @@
 import { Effect, Layer, Option, Schema } from "effect";
+import { KeyValueStore } from "effect/persistence";
 import { HtmlHydrate } from "effect/ui/html";
+import { SavePreference } from "./components/preferences.ts";
 import { AppRoute } from "./router.ts";
 import { StatusPage } from "./routes/status-page.ts";
 import { statusBrowserLayer } from "./services/status/client/index.ts";
 import "./styles.css";
 
 declare const __STATUS_DEV__: boolean;
+
+const preferenceStorageLayer = Layer.unwrap(
+  Effect.try(() => globalThis.localStorage).pipe(
+    Effect.map((storage) => KeyValueStore.layerStorage(() => storage)),
+    Effect.orElseSucceed(() => KeyValueStore.layerMemory),
+  ),
+);
 
 const run = async () => {
   const root = document.getElementById("app");
@@ -21,7 +30,14 @@ const run = async () => {
     HtmlHydrate.decodeProps(StatusPage, state),
     root,
     state,
-  ).pipe(Layer.provide(statusBrowserLayer));
+  ).pipe(
+    Layer.provide(
+      Layer.merge(
+        statusBrowserLayer,
+        SavePreference.layer.pipe(Layer.provideMerge(preferenceStorageLayer)),
+      ),
+    ),
+  );
 
   if (__STATUS_DEV__) {
     const { DevTools } = await import("@effect/ui-devtools");

@@ -1,5 +1,7 @@
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
+import { KeyValueStore } from "effect/persistence";
 import { HtmlServer } from "effect/ui/html";
+import { SavePreference } from "./components/preferences.ts";
 import { StatusPage, StatusPageProps } from "./routes/status-page.ts";
 
 const template = `<!doctype html>
@@ -20,7 +22,12 @@ const template = `<!doctype html>
 </body>
 </html>`;
 
+const serverPreferencesLayer = SavePreference.layer.pipe(
+  Layer.provideMerge(KeyValueStore.layerMemory),
+);
+
 export const renderStatus = (props: typeof StatusPageProps.Type) =>
   HtmlServer.renderToHtml(StatusPage, props, { includeProps: true }).pipe(
+    Effect.provide(serverPreferencesLayer),
     Effect.map((page) => HtmlServer.document(template, page)),
   );

@@ -1,23 +1,27 @@
-export const isTimeZone = (value: string): boolean => {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-};
+import { DateTime, Option } from "effect";
+
+export const isTimeZone = (value: string): boolean =>
+  Option.isSome(DateTime.zoneMakeNamed(value));
+
+const dateFields = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+} as const;
 
 export const formatTimestamp = (
   timestamp: number,
   timeZone: string,
   locale = "en",
 ): string =>
-  new Intl.DateTimeFormat(locale, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
+  DateTime.format(DateTime.makeUnsafe(timestamp), {
+    ...dateFields,
+    locale,
     hour: "2-digit",
     minute: "2-digit",
     timeZone,
     timeZoneName: "short",
-  }).format(new Date(timestamp));
+  });
+
+export const formatUtcDate = (timestamp: number, locale: string): string =>
+  DateTime.formatUtc(DateTime.makeUnsafe(timestamp), { ...dateFields, locale });
