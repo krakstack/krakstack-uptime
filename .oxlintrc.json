@@ -1,6 +1,7 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "eslint"],
+  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  "extends": ["./node_modules/@effect/tsgo/oxlint-presets/recommended.json"],
+  "plugins": ["typescript", "unicorn", "oxc", "eslint", "effecttsgo"],
   "ignorePatterns": [
     ".agent/**",
     ".agents/**",
@@ -12,7 +13,8 @@
     ".opencode/**",
     ".pi/**",
     ".roo/**",
-    ".windsurf/**"
+    ".windsurf/**",
+    "src/paraglide/**"
   ],
   "categories": {
     "correctness": "error"
@@ -23,6 +25,8 @@
     "node": true
   },
   "rules": {
+    "effecttsgo/unstable-api-usage": "off",
+    "effecttsgo/experimental-api-usage": "off",
     "eslint/require-yield": "off"
   },
   "overrides": [

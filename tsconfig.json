@@ -10,7 +10,8 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    "types": ["@cloudflare/workers-types", "vite/client"]
+    "types": ["@cloudflare/workers-types", "vite/client"],
+    "plugins": [{ "name": "@effect/language-service", "diagnostics": false }]
   },
   "include": [
     "alchemy.run.ts",

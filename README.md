@@ -118,6 +118,10 @@ bun run dev
 
 The command builds the browser assets, then starts the Worker and D1 in local `workerd`. Alchemy applies migrations and prints the local URL, normally `http://localhost:1337`. Restart `bun run dev` after changing browser code or translations to rebuild the assets.
 
+On localhost, the development browser connects to the shared Effect UI
+DevTools server at `http://127.0.0.1:4774`. If the server is not already running,
+start it in another terminal with `bunx --no-install effect-ui-devtools`.
+
 Trigger the scheduled checks immediately:
 
 ```sh
@@ -137,6 +141,8 @@ Alchemy deploys the production Worker and D1 resources in the `prod` stage, appl
 Edit `status.config.json` and deploy again whenever monitors change. Reusing a monitor's `id` preserves its existing uptime history.
 
 ## Checks
+
+`bun run lint` runs type-aware Oxlint with the Effect rules.
 
 ```sh
 bun fmt --check

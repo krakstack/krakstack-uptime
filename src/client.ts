@@ -39,12 +39,17 @@ const run = async () => {
     ),
   );
 
-  if (__STATUS_DEV__) {
+  if (
+    __STATUS_DEV__ &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
+  ) {
     const { DevTools } = await import("@effect/ui-devtools");
     Effect.runFork(
       Layer.launch(
         app.pipe(
-          Layer.provide(DevTools.layer({ server: "http://127.0.0.1:4774" })),
+          Layer.provide(
+            DevTools.layer({ server: "http://127.0.0.1:4774", webMcp: false }),
+          ),
         ),
       ),
     );

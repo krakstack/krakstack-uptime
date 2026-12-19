@@ -3,7 +3,7 @@ import * as SQL from "@alchemy.run/cloudflare/D1/SQL";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import { Layer } from "effect";
+import { Layer, flow } from "effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -195,7 +195,10 @@ export default class StatusWorker extends Cloudflare.Worker<StatusWorker>()(
     );
 
     return {
-      fetch: router.asHttpEffect().pipe(Effect.catchCause(internalServerError)),
+      fetch: flow(
+        router.asHttpEffect.bind(router),
+        Effect.catchCause(internalServerError),
+      )(),
     };
   }).pipe(
     Effect.provide(Cloudflare.D1.QueryDatabaseBinding),
